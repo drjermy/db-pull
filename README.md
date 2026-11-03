@@ -1,20 +1,21 @@
 # db-pull
 
 Pull your production database down to your local machine and sanitize it in one
-command. MySQL and PostgreSQL, Laravel 11/12/13.
+command. MySQL and PostgreSQL, Laravel 12/13.
 
 ```
 php artisan db:pull
 ```
 
-It dumps the remote database, drops and recreates your local one, restores the
-dump, replaces every email/name/password it can find with fake data, and offers
-to run your pending migrations. Dumps are kept only if you ask.
+It dumps the remote database (cache, session and queue tables come down empty),
+drops and recreates your local one, restores the dump, replaces every
+email/name/password it can find with fake data, and offers to run your pending
+migrations. Dumps are kept only if you ask.
 
 ## Requirements
 
 - PHP 8.2+
-- Laravel 11, 12 or 13
+- Laravel 12 or 13
 - The client tools for your database on your `PATH`:
   - MySQL: `mysql`, `mysqldump`
   - PostgreSQL: `psql`, `pg_dump`, `pg_restore`
@@ -96,8 +97,9 @@ database named in `forbidden_staging_databases` (`main`, `master`, `production`,
 
 Some tables aren't worth pulling. Those in `exclude_data` come down empty: the
 structure is kept, so migrations stay consistent, but no rows leave production.
-Cache, session, queue and Telescope tables are listed by default; set it to `[]`
-to pull everything.
+Cache, session, queue and Telescope tables are listed by default, even if you
+published your config before this option existed; set it to `[]` to pull
+everything.
 
 ```php
 'exclude_data' => ['cache', 'cache_locks', 'sessions', ...],
