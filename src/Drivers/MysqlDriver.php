@@ -10,16 +10,46 @@ class MysqlDriver implements Driver
      * Connection strings for MySQL are stored as JSON-encoded arrays
      * since MySQL CLI tools use separate flags rather than a URI.
      *
+     * mysqldump can only skip a table whole, so $excludeData tables lose their
+     * structure here too. Append structureCommand()'s output to put it back.
+     *
      * @return array<int, string>
      */
-    public function dumpCommand(string $connectionString, string $dumpFile): array
+    public function dumpCommand(string $connectionString, string $dumpFile, array $excludeData = []): array
     {
         $args = $this->parseConnectionArgs($connectionString);
+        $database = $this->extractDatabase($connectionString);
 
         return array_merge(
             ['mysqldump'],
             $args,
             ['--single-transaction', '--routines', '--triggers', '--result-file='.$dumpFile],
+            array_map(fn (string $table) => "--ignore-table={$database}.{$table}", $excludeData),
+        );
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function listTablesCommand(string $connectionString): array
+    {
+        return array_merge(['mysql'], $this->parseConnectionArgs($connectionString), ['-N', '-B', '-e', 'SHOW TABLES']);
+    }
+
+    /**
+     * Print the structure of tables, without rows, to stdout. mysqldump aborts
+     * if any named table is missing, so name only ones listTablesCommand() found.
+     *
+     * @param  array<int, string>  $tables
+     * @return array<int, string>
+     */
+    public function structureCommand(string $connectionString, array $tables): array
+    {
+        return array_merge(
+            ['mysqldump'],
+            $this->parseConnectionArgs($connectionString),
+            ['--single-transaction', '--no-data', '--triggers'],
+            $tables,
         );
     }
 

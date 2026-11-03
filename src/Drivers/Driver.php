@@ -7,9 +7,12 @@ interface Driver
     /**
      * Return the command array for dumping a remote database to a file.
      *
+     * The rows of $excludeData tables are left out of the dump.
+     *
+     * @param  array<int, string>  $excludeData
      * @return array<int, string>
      */
-    public function dumpCommand(string $connectionString, string $dumpFile): array;
+    public function dumpCommand(string $connectionString, string $dumpFile, array $excludeData = []): array;
 
     /**
      * Return the command array for restoring a dump file to a database.

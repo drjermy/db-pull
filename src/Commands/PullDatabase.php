@@ -185,10 +185,7 @@ class PullDatabase extends Command
 
         // Step 1: Dump production
         $dumpResult = spin(
-            fn () => $this->runProcess(
-                $this->driver->dumpCommand($remoteConnection, $dumpFile),
-                $password,
-            ),
+            fn () => $this->dumpProduction($remoteConnection, $dumpFile, $password),
             'Dumping production database...'
         );
 
@@ -262,6 +259,42 @@ class PullDatabase extends Command
             : 'Production database pulled successfully (no sanitization applied).');
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Dump production, leaving out the rows of the exclude_data tables.
+     */
+    private function dumpProduction(string $connection, string $dumpFile, string $password): ProcessResult
+    {
+        $excluded = config('db-pull.exclude_data', []);
+        $result = $this->runProcess($this->driver->dumpCommand($connection, $dumpFile, $excluded), $password);
+
+        // Only mysqldump drops the excluded tables whole. Without their structure
+        // `migrate` would never recreate them, as they're recorded as migrated.
+        if (! $result->successful() || ! $excluded || ! $this->driver instanceof MysqlDriver) {
+            return $result;
+        }
+
+        $result = $this->runProcess($this->driver->listTablesCommand($connection), $password);
+
+        if ($result->successful()) {
+            $tables = array_values(array_intersect($excluded, preg_split('/\R/', trim($result->output()))));
+
+            if ($tables === []) {
+                return $result;
+            }
+
+            $result = $this->runProcess($this->driver->structureCommand($connection, $tables), $password);
+        }
+
+        if ($result->successful()) {
+            file_put_contents($dumpFile, $result->output(), FILE_APPEND);
+        } elseif (is_file($dumpFile)) {
+            // It would pass for a complete dump in the --from-dump menu.
+            unlink($dumpFile);
+        }
+
+        return $result;
     }
 
     private function restoreFromDump(): int

@@ -27,6 +27,7 @@ abstract class TestCase extends BaseTestCase
 
         // Start from nothing rather than the shipped defaults, so each test
         // states the whole rule set it depends on.
+        $app['config']->set('db-pull.exclude_data', []);
         $app['config']->set('db-pull.sanitize.columns', []);
         $app['config']->set('db-pull.sanitize.skip_tables', []);
         $app['config']->set('db-pull.sanitize.tables', []);

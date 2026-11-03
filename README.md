@@ -92,6 +92,20 @@ stops. Nothing local is dropped, nothing is sanitized. Pair it with
 database named in `forbidden_staging_databases` (`main`, `master`, `production`,
 `prod` by default), so a mistyped `STAGING_DB_DATABASE` can't reach production.
 
+## Excluded data
+
+Some tables aren't worth pulling. Those in `exclude_data` come down empty: the
+structure is kept, so migrations stay consistent, but no rows leave production.
+Cache, session, queue and Telescope tables are listed by default; set it to `[]`
+to pull everything.
+
+```php
+'exclude_data' => ['cache', 'cache_locks', 'sessions', ...],
+```
+
+This applies to pulls and `--dump-only`. `--push-to-staging` copies your local
+database as it is, and `--from-dump` restores existing dumps as they were taken.
+
 ## Sanitization
 
 Runs automatically after every restore. Rules are matched by **column name**

@@ -78,6 +78,31 @@ class DriverTest extends UnitTestCase
         $this->assertStringContainsString('myapp', $reset);
     }
 
+    public function test_postgres_keeps_the_structure_of_excluded_tables(): void
+    {
+        $driver = new PostgresDriver;
+        $command = $driver->dumpCommand($driver->remoteConnectionString('host', 'user', 'main'), '/tmp/d', ['cache']);
+
+        $this->assertContains('--exclude-table-data=cache', $command);
+    }
+
+    public function test_mysql_ignores_excluded_tables_by_their_qualified_name(): void
+    {
+        $driver = new MysqlDriver;
+        $command = $driver->dumpCommand($driver->remoteConnectionString('host', 'user', 'main'), '/tmp/d', ['cache']);
+
+        $this->assertContains('--ignore-table=main.cache', $command);
+    }
+
+    public function test_mysql_dumps_the_structure_of_excluded_tables_without_rows(): void
+    {
+        $driver = new MysqlDriver;
+        $command = $driver->structureCommand($driver->remoteConnectionString('host', 'user', 'main'), ['cache']);
+
+        $this->assertContains('--no-data', $command);
+        $this->assertSame('cache', end($command));
+    }
+
     /**
      * @return array<string, array<int, string>>
      */

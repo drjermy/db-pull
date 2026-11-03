@@ -85,6 +85,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Excluded Data
+    |--------------------------------------------------------------------------
+    |
+    | Tables pulled from production empty: structure only, no rows. Names that
+    | don't exist on the remote are ignored.
+    |
+    */
+
+    'exclude_data' => [
+        'cache',
+        'cache_locks',
+        'failed_jobs',
+        'job_batches',
+        'jobs',
+        'sessions',
+        'telescope_entries',
+        'telescope_entries_tags',
+        'telescope_monitoring',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Sanitization
     |--------------------------------------------------------------------------
     |

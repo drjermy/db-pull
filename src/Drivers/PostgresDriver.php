@@ -6,13 +6,14 @@ class PostgresDriver implements Driver
 {
     public const DEFAULT_PORT = 5432;
 
-    public function dumpCommand(string $connectionString, string $dumpFile): array
+    public function dumpCommand(string $connectionString, string $dumpFile, array $excludeData = []): array
     {
         return [
             'pg_dump',
             '--no-owner',
             '--no-acl',
             '-Fc',
+            ...array_map(fn (string $table) => '--exclude-table-data='.$table, $excludeData),
             $connectionString,
             '-f',
             $dumpFile,

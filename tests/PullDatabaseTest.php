@@ -71,6 +71,41 @@ class PullDatabaseTest extends TestCase
         $this->artisan('db:pull', ['--dump-only' => true])->assertFailed();
     }
 
+    public function test_excluded_mysql_tables_keep_their_structure_and_missing_ones_are_skipped(): void
+    {
+        config()->set('db-pull.exclude_data', ['cache', 'telescope_entries']);
+        Process::fake([
+            '*SHOW TABLES*' => Process::result("cache\nusers\n"),
+            '*--no-data*' => Process::result('CREATE TABLE `cache`'),
+            '*' => Process::result(),
+        ]);
+
+        $this->artisan('db:pull', ['--dump-only' => true])->assertSuccessful();
+
+        Process::assertRan(fn (PendingProcess $process) => in_array('--ignore-table=main.telescope_entries', (array) $process->command, true));
+        Process::assertRan(function (PendingProcess $process) {
+            $command = (array) $process->command;
+
+            return in_array('--no-data', $command, true)
+                && in_array('cache', $command, true)
+                && ! in_array('telescope_entries', $command, true);
+        });
+        $this->assertStringContainsString('CREATE TABLE `cache`', file_get_contents(glob($this->dumpPath.'/*.sql')[0]));
+    }
+
+    public function test_a_failed_structure_dump_leaves_no_dump_file_behind(): void
+    {
+        config()->set('db-pull.exclude_data', ['cache']);
+        Process::fake([
+            '*SHOW TABLES*' => Process::result('cache'),
+            '*--no-data*' => Process::result(errorOutput: 'gone away', exitCode: 1),
+            '*' => Process::result(),
+        ]);
+        $this->artisan('db:pull', ['--dump-only' => true])->assertFailed();
+
+        $this->assertSame([], glob($this->dumpPath.'/*'));
+    }
+
     public function test_it_refuses_to_run_outside_local(): void
     {
         Process::fake();
