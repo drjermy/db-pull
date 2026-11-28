@@ -6,6 +6,9 @@ class MysqlDriver implements Driver
 {
     public const DEFAULT_PORT = 3306;
 
+    /** Whether the local mysqldump takes --set-gtid-purged; null until probed. */
+    public static ?bool $gtidSupported = null;
+
     /**
      * Connection strings for MySQL are stored as JSON-encoded arrays
      * since MySQL CLI tools use separate flags rather than a URI.
@@ -23,7 +26,7 @@ class MysqlDriver implements Driver
         return array_merge(
             ['mysqldump'],
             $args,
-            ['--single-transaction', '--routines', '--triggers', '--result-file='.$dumpFile],
+            ['--single-transaction', '--routines', '--triggers', ...$this->gtidArgs(), '--result-file='.$dumpFile],
             array_map(fn (string $table) => "--ignore-table={$database}.{$table}", $excludeData),
         );
     }
@@ -48,7 +51,7 @@ class MysqlDriver implements Driver
         return array_merge(
             ['mysqldump'],
             $this->parseConnectionArgs($connectionString),
-            ['--single-transaction', '--no-data', '--triggers'],
+            ['--single-transaction', '--no-data', '--triggers', ...$this->gtidArgs()],
             $tables,
         );
     }
@@ -106,6 +109,20 @@ class MysqlDriver implements Driver
     public function dumpExtension(): string
     {
         return '.sql';
+    }
+
+    /**
+     * A GTID-enabled source writes SET @@GLOBAL.GTID_PURGED into the dump, which is
+     * replica-provisioning state and fails to restore once the target's GTIDs overlap.
+     * MariaDB's mysqldump rejects the flag, so probe the local binary once.
+     *
+     * @return array<int, string>
+     */
+    private function gtidArgs(): array
+    {
+        self::$gtidSupported ??= ! str_contains((string) shell_exec('mysqldump --version 2>&1'), 'MariaDB');
+
+        return self::$gtidSupported ? ['--set-gtid-purged=OFF'] : [];
     }
 
     /**
