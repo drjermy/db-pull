@@ -93,6 +93,11 @@ stops. Nothing local is dropped, nothing is sanitized. Pair it with
 database named in `forbidden_staging_databases` (`main`, `master`, `production`,
 `prod` by default), so a mistyped `STAGING_DB_DATABASE` can't reach production.
 
+MySQL dumps leave out GTID state (`--set-gtid-purged=OFF`), so they restore on
+GTID-enabled servers such as Laravel Cloud. Dumps taken by older versions may still
+fail with `ERROR 3546 ... GTID_PURGED cannot be changed` on `--from-dump`: pull
+again, or delete the `SET @@GLOBAL.GTID_PURGED=...;` statement from the file.
+
 ## Excluded data
 
 Some tables aren't worth pulling. Those in `exclude_data` come down empty: the

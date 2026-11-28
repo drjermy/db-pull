@@ -94,6 +94,31 @@ class DriverTest extends UnitTestCase
         $this->assertContains('--ignore-table=main.cache', $command);
     }
 
+    protected function tearDown(): void
+    {
+        MysqlDriver::$gtidSupported = null;
+    }
+
+    public function test_mysql_dumps_leave_out_gtid_state(): void
+    {
+        MysqlDriver::$gtidSupported = true;
+        $driver = new MysqlDriver;
+        $connection = $driver->remoteConnectionString('host', 'user', 'main');
+
+        $this->assertContains('--set-gtid-purged=OFF', $driver->dumpCommand($connection, '/tmp/d'));
+        $this->assertContains('--set-gtid-purged=OFF', $driver->structureCommand($connection, ['cache']));
+    }
+
+    public function test_mariadb_dumps_skip_the_gtid_flag(): void
+    {
+        MysqlDriver::$gtidSupported = false;
+        $driver = new MysqlDriver;
+        $connection = $driver->remoteConnectionString('host', 'user', 'main');
+
+        $this->assertNotContains('--set-gtid-purged=OFF', $driver->dumpCommand($connection, '/tmp/d'));
+        $this->assertNotContains('--set-gtid-purged=OFF', $driver->structureCommand($connection, ['cache']));
+    }
+
     public function test_mysql_dumps_the_structure_of_excluded_tables_without_rows(): void
     {
         $driver = new MysqlDriver;
