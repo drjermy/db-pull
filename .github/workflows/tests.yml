@@ -39,3 +39,15 @@ jobs:
           coverage: none
       - run: composer update --with "orchestra/testbench:^${{ matrix.testbench }}.0" --with-all-dependencies --prefer-dist --no-interaction
       - run: composer test
+
+  release:
+    # Only on version tags, and only once lint and the full matrix pass.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint, tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
