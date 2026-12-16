@@ -5,6 +5,7 @@ namespace DrJermy\DbPull\Tests;
 use DrJermy\DbPull\Drivers\Driver;
 use DrJermy\DbPull\Drivers\MysqlDriver;
 use DrJermy\DbPull\Drivers\PostgresDriver;
+use Illuminate\Process\Factory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase as UnitTestCase;
 
@@ -84,6 +85,31 @@ class DriverTest extends UnitTestCase
         $command = $driver->dumpCommand($driver->remoteConnectionString('host', 'user', 'main'), '/tmp/d', ['cache']);
 
         $this->assertContains('--exclude-table-data=cache', $command);
+    }
+
+    public function test_postgres_restores_without_settings_a_stock_server_rejects(): void
+    {
+        $sql = implode("\n", [
+            'CREATE TABLE public.wines (id bigint NOT NULL, label_box json);',
+            'ALTER TABLE ONLY public.wines ALTER COLUMN label_box SET (pg_attver=2015990224);',
+            "COMMENT ON TABLE public.wines IS 'SET (pg_attver=1); stays in data';",
+        ]);
+
+        $filtered = (new Factory)->input($sql)->run(['sed', PostgresDriver::UNPORTABLE_SETTINGS_FILTER])->throw()->output();
+
+        $this->assertStringContainsString('CREATE TABLE public.wines', $filtered);
+        $this->assertStringNotContainsString('pg_attver=2015990224', $filtered);
+        $this->assertStringContainsString("stays in data';", $filtered);
+    }
+
+    public function test_postgres_restore_fails_when_pg_restore_does(): void
+    {
+        $command = (new PostgresDriver)->restoreCommand('postgres://root@127.0.0.1/myapp', '/tmp/dump.dump');
+
+        $this->assertSame(['sh', '-c'], array_slice($command, 0, 2));
+        $this->assertStringStartsWith('set -o pipefail;', $command[2]);
+        $this->assertContains('/tmp/dump.dump', $command);
+        $this->assertStringNotContainsString('/tmp/dump.dump', $command[2]);
     }
 
     public function test_mysql_ignores_excluded_tables_by_their_qualified_name(): void

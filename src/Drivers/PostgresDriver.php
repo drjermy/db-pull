@@ -20,15 +20,29 @@ class PostgresDriver implements Driver
         ];
     }
 
+    /**
+     * Column settings that only some managed Postgres builds recognise. Their
+     * dumps write them as `ALTER TABLE ... SET (pg_attver=...)` inside the
+     * CREATE TABLE entry, so a stock server rejects that table whole.
+     */
+    public const UNPORTABLE_SETTINGS_FILTER = '/ SET (pg_attver=[0-9]*);$/d';
+
+    /**
+     * pg_restore can't skip a column setting, so the dump goes through SQL:
+     * pg_restore prints it, sed drops the unportable settings, psql runs it.
+     * The dump file and connection reach the script as arguments, never
+     * spliced into it, and pipefail keeps a failed pg_restore from passing.
+     */
     public function restoreCommand(string $connectionString, string $dumpFile): array
     {
         return [
-            'pg_restore',
-            '--no-owner',
-            '--no-acl',
-            '-d',
-            $connectionString,
+            'sh',
+            '-c',
+            'set -o pipefail; pg_restore --no-owner --no-acl -f - "$1" | sed "$2" | psql -X -q -v ON_ERROR_STOP=1 "$3"',
+            'sh',
             $dumpFile,
+            self::UNPORTABLE_SETTINGS_FILTER,
+            $connectionString,
         ];
     }
 

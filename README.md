@@ -98,6 +98,10 @@ GTID-enabled servers such as Laravel Cloud. Dumps taken by older versions may st
 fail with `ERROR 3546 ... GTID_PURGED cannot be changed` on `--from-dump`: pull
 again, or delete the `SET @@GLOBAL.GTID_PURGED=...;` statement from the file.
 
+Some managed Postgres builds put column settings in their dumps
+(`ALTER TABLE ... SET (pg_attver=...)`) that a stock server rejects,
+taking the whole table with them. Restores drop those settings on the way in.
+
 ## Excluded data
 
 Some tables aren't worth pulling. Those in `exclude_data` come down empty: the
