@@ -173,6 +173,8 @@ class PullDatabase extends Command
             return Command::SUCCESS;
         }
 
+        $sanitize = ! $dumpOnly && $this->shouldSanitize();
+
         $ext = $this->driver->dumpExtension();
         $dumpFile = $dumpPath.'/dump-'.now()->format('Y-m-d-His').$ext;
 
@@ -236,14 +238,8 @@ class PullDatabase extends Command
         }
 
         // Step 4: Sanitize
-        $sanitized = config('db-pull.sanitize.enabled', true);
-
-        if ($sanitized) {
-            if (! $this->sanitize()) {
-                return Command::FAILURE;
-            }
-        } else {
-            info('Sanitization skipped (db-pull.sanitize.enabled = false).');
+        if ($sanitize && ! $this->sanitize()) {
+            return Command::FAILURE;
         }
 
         // Step 5: Offer to run migrations
@@ -254,7 +250,7 @@ class PullDatabase extends Command
         // Cleanup
         $this->handleDumpCleanup($dumpFile);
 
-        info($sanitized
+        info($sanitize
             ? 'Production database pulled and sanitized successfully!'
             : 'Production database pulled successfully (no sanitization applied).');
 
@@ -328,6 +324,7 @@ class PullDatabase extends Command
             return Command::SUCCESS;
         }
 
+        $sanitize = $this->shouldSanitize();
         $localConnection = $this->buildLocalConnection();
 
         // Reset local database
@@ -362,12 +359,8 @@ class PullDatabase extends Command
             return Command::FAILURE;
         }
 
-        if (config('db-pull.sanitize.enabled', true)) {
-            if (! $this->sanitize()) {
-                return Command::FAILURE;
-            }
-        } else {
-            info('Sanitization skipped (db-pull.sanitize.enabled = false).');
+        if ($sanitize && ! $this->sanitize()) {
+            return Command::FAILURE;
         }
 
         // Offer to run migrations
@@ -375,9 +368,21 @@ class PullDatabase extends Command
             $this->call('migrate');
         }
 
-        info("Database restored from {$selectedDump['name']} successfully!");
+        info("Database restored from {$selectedDump['name']} successfully!".($sanitize ? '' : ' (no sanitization applied)'));
 
         return Command::SUCCESS;
+    }
+
+    private function shouldSanitize(): bool
+    {
+        if (! config('db-pull.sanitize.enabled', true)) {
+            info('Sanitization is off (db-pull.sanitize.enabled = false).');
+
+            return false;
+        }
+
+        return $this->option('force')
+            || confirm('Sanitize the data?', hint: 'No leaves real names, emails and passwords in your local database.');
     }
 
     /**

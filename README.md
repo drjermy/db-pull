@@ -45,7 +45,7 @@ full set.
 CLOUD_DB_SERVER=your-production-host
 CLOUD_DB_USERNAME=laravel
 CLOUD_DB_PASSWORD=secret
-CLOUD_DB_DATABASE=main
+CLOUD_DB_DATABASE=production
 ```
 
 Your local database uses the standard `DB_*` variables. Set `DB_PORT` if your
@@ -119,7 +119,8 @@ database as it is, and `--from-dump` restores existing dumps as they were taken.
 
 ## Sanitization
 
-Runs automatically after every restore. Rules are matched by **column name**
+Before overwriting anything, `db:pull` asks whether to sanitize the data. The
+default is yes, and `--force` takes it without asking. Rules are matched by **column name**
 across all tables:
 
 ```php
@@ -191,7 +192,7 @@ own artisan commands and it runs last:
 'sanitize_command' => 'db:sanitize',
 ```
 
-Set `DB_PULL_SANITIZE=false` to skip sanitization entirely — only in a trusted
+Set `DB_PULL_SANITIZE=false` to skip the question and sanitization entirely — only in a trusted
 local environment where you need the real data.
 
 ## Safety

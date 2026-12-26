@@ -24,7 +24,7 @@ return [
         'server' => env('CLOUD_DB_SERVER'),
         'username' => env('CLOUD_DB_USERNAME', 'laravel'),
         'password' => env('CLOUD_DB_PASSWORD'),
-        'database' => env('CLOUD_DB_DATABASE', 'main'),
+        'database' => env('CLOUD_DB_DATABASE', 'production'),
     ],
 
     /*
@@ -124,8 +124,9 @@ return [
 
     'sanitize' => [
 
-        // Master switch. Set to false (e.g. DB_PULL_SANITIZE=false in .env) to
-        // skip sanitization entirely — useful in trusted local environments
+        // Master switch. When true, db:pull asks before it starts, defaulting to
+        // yes. Set to false (e.g. DB_PULL_SANITIZE=false in .env) to skip the
+        // question and sanitization entirely — useful in trusted local environments
         // where you need real names and emails for testing.
         'enabled' => env('DB_PULL_SANITIZE', true),
 

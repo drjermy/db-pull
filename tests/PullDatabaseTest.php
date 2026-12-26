@@ -4,11 +4,17 @@ namespace DrJermy\DbPull\Tests;
 
 use DrJermy\DbPull\Commands\PullDatabase;
 use DrJermy\DbPull\Drivers\MysqlDriver;
+use Illuminate\Console\OutputStyle;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Prompts\Key;
 use Laravel\Prompts\Prompt;
 use ReflectionClass;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 class PullDatabaseTest extends TestCase
 {
@@ -150,6 +156,65 @@ class PullDatabaseTest extends TestCase
 
         $this->assertFileExists($keep);
         $this->assertFileExists($old);
+    }
+
+    public function test_a_pull_sanitizes_by_default(): void
+    {
+        $this->assertSame('user1@example.com', $this->emailAfter('pullFromProduction', ['y', Key::ENTER, Key::ENTER, 'n', Key::ENTER]));
+    }
+
+    public function test_a_pull_leaves_the_data_alone_when_sanitizing_is_declined(): void
+    {
+        $this->assertSame('real@person.test', $this->emailAfter('pullFromProduction', ['y', Key::ENTER, 'n', Key::ENTER, 'n', Key::ENTER]));
+    }
+
+    public function test_restoring_a_dump_asks_too(): void
+    {
+        $this->makeDumps();
+
+        $this->assertSame('real@person.test', $this->emailAfter('restoreFromDump', [Key::ENTER, 'y', Key::ENTER, 'n', Key::ENTER, 'n', Key::ENTER]));
+    }
+
+    public function test_force_sanitizes_without_asking(): void
+    {
+        $this->assertSame('user1@example.com', $this->emailAfter('pullFromProduction', ['n', Key::ENTER], ['--force' => true]));
+    }
+
+    public function test_nothing_is_asked_when_sanitizing_is_switched_off(): void
+    {
+        config()->set('db-pull.sanitize.enabled', false);
+
+        $this->assertSame('real@person.test', $this->emailAfter('pullFromProduction', ['y', Key::ENTER, 'n', Key::ENTER]));
+        Prompt::assertStrippedOutputDoesntContain('Sanitize the data?');
+    }
+
+    /**
+     * @param  array<int, string>  $keys
+     * @param  array<string, bool>  $options
+     */
+    private function emailAfter(string $method, array $keys, array $options = []): string
+    {
+        Process::fake();
+        config()->set('db-pull.sanitize.columns', ['email' => 'fake_email']);
+        Schema::create('users', function (Blueprint $table): void {
+            $table->id();
+            $table->string('email');
+        });
+        DB::table('users')->insert(['email' => 'real@person.test']);
+
+        Prompt::fake($keys);
+
+        $command = new PullDatabase;
+        $command->setLaravel($this->app);
+        $input = new ArrayInput(['--keep-dump' => true, ...$options], $command->getDefinition());
+        $command->setInput($input);
+        $command->setOutput(new OutputStyle($input, new BufferedOutput));
+
+        $reflection = new ReflectionClass($command);
+        $reflection->getProperty('driver')->setValue($command, new MysqlDriver);
+        $this->assertSame(0, $reflection->getMethod($method)->invoke($command));
+
+        return DB::table('users')->value('email');
     }
 
     /**
