@@ -10,7 +10,7 @@ php artisan db:pull
 It dumps the remote database (cache, session and queue tables come down empty),
 drops and recreates your local one, restores the dump, replaces every
 email/name/password it can find with fake data, and offers to run your pending
-migrations. Dumps are kept only if you ask.
+migrations. Dumps are kept only if you ask, and for 30 days.
 
 ## Requirements
 
@@ -84,6 +84,19 @@ php artisan db:pull
 | `--from-dump` | Restore from an existing dump instead of pulling fresh |
 | `--clean-dumps` | Pick old dump files to delete |
 | `--push-to-staging` | Dump your **local** database and restore it over staging |
+
+To pull without being asked anything, as from a script:
+
+```bash
+php artisan db:pull --force --keep-dump --no-interaction
+```
+
+It sanitizes unless `DB_PULL_SANITIZE=false`, runs your pending migrations, and
+keeps the dump. Leave out `--keep-dump` to delete it afterwards.
+
+After each pull, and each `--dump-only`, dumps that db-pull made more than 30
+days ago are deleted. Change that with `DB_PULL_KEEP_DAYS`, or set `keep_days`
+to `null` to keep them all. Rename a dump to keep it for good.
 
 `--dump-only` is the read-only one: it dumps production, keeps the file, and
 stops. Nothing local is dropped, nothing is sanitized. Pair it with
@@ -209,7 +222,7 @@ local environment where you need the real data.
 
 Dump files contain unsanitized production data until they are restored and
 sanitized. Keep them out of version control and delete them when you're done —
-`php artisan db:pull --clean-dumps`.
+`php artisan db:pull --clean-dumps`, or wait for `keep_days`.
 
 ## License
 

@@ -74,6 +74,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Days To Keep Dumps
+    |--------------------------------------------------------------------------
+    |
+    | After each successful pull, dumps db-pull made longer ago than this are
+    | deleted. Any other file in the folder, renamed dumps included, is left
+    | alone. Set to null to keep them all.
+    |
+    */
+
+    'keep_days' => env('DB_PULL_KEEP_DAYS', 30),
+
+    /*
+    |--------------------------------------------------------------------------
     | Forbidden Staging Databases
     |--------------------------------------------------------------------------
     |

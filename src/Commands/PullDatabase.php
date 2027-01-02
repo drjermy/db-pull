@@ -201,6 +201,7 @@ class PullDatabase extends Command
         if ($dumpOnly) {
             info("Dump saved to: {$dumpFile}");
             warning('This dump holds unsanitized production data. Delete it when you are done.');
+            $this->deleteExpiredDumps();
 
             return Command::SUCCESS;
         }
@@ -249,6 +250,7 @@ class PullDatabase extends Command
 
         // Cleanup
         $this->handleDumpCleanup($dumpFile);
+        $this->deleteExpiredDumps();
 
         info($sanitize
             ? 'Production database pulled and sanitized successfully!'
@@ -632,6 +634,27 @@ class PullDatabase extends Command
         $older->each(fn ($dump) => unlink($dump['path']));
 
         info("Deleted {$older->count()} older dump file(s).");
+    }
+
+    /**
+     * Delete the dumps older than keep_days, going by db-pull's own file names so nothing else in the folder is touched.
+     */
+    private function deleteExpiredDumps(): void
+    {
+        $days = (int) config('db-pull.keep_days');
+
+        if ($days < 1) {
+            return;
+        }
+
+        $expired = $this->getDumpFiles()
+            ->filter(fn ($dump) => preg_match('/^(dump|sanitized)-\d{4}-\d{2}-\d{2}-\d{6}\.\w+$/', $dump['name']) === 1)
+            ->filter(fn ($dump) => filemtime($dump['path']) < now()->subDays($days)->getTimestamp())
+            ->each(fn ($dump) => unlink($dump['path']));
+
+        if ($expired->isNotEmpty()) {
+            info("Deleted {$expired->count()} dump file(s) more than {$days} days old.");
+        }
     }
 
     private function formatBytes(int $bytes): string

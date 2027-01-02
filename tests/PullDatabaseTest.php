@@ -158,6 +158,45 @@ class PullDatabaseTest extends TestCase
         $this->assertFileExists($old);
     }
 
+    /**
+     * Run as a script or a scheduler would: nothing may wait for an answer.
+     */
+    public function test_an_unattended_pull_keeps_its_dump_and_deletes_only_its_own_expired_ones(): void
+    {
+        Process::fake();
+        config()->set('db-pull.sanitize.enabled', false);
+        mkdir($this->dumpPath, 0755, true);
+
+        $age = function (string $name, int $days): string {
+            touch($path = $this->dumpPath.'/'.$name, now()->subDays($days)->getTimestamp());
+
+            return $path;
+        };
+        $expired = $age('dump-2020-01-01-000000.sql', 31);
+        $recent = $age('dump-2020-01-02-000000.sql', 29);
+        $byHand = $age('local-before-125-2020-01-01-000000.sql', 31);
+
+        $this->artisan('db:pull', ['--force' => true, '--keep-dump' => true, '--no-interaction' => true])
+            ->expectsOutputToContain('Deleted 1 dump file(s) more than 30 days old.')
+            ->assertSuccessful();
+
+        $this->assertFileDoesNotExist($expired);
+        $this->assertFileExists($recent);
+        $this->assertFileExists($byHand);
+    }
+
+    public function test_every_dump_is_kept_without_a_number_of_days(): void
+    {
+        Process::fake();
+        config()->set('db-pull.keep_days', null);
+        mkdir($this->dumpPath, 0755, true);
+        touch($old = $this->dumpPath.'/dump-2020-01-01-000000.sql', now()->subYear()->getTimestamp());
+
+        $this->artisan('db:pull', ['--dump-only' => true])->assertSuccessful();
+
+        $this->assertFileExists($old);
+    }
+
     public function test_a_pull_sanitizes_by_default(): void
     {
         $this->assertSame('user1@example.com', $this->emailAfter('pullFromProduction', ['y', Key::ENTER, Key::ENTER, 'n', Key::ENTER]));
